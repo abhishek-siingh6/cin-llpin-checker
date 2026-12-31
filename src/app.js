@@ -6,6 +6,7 @@ const SAMPLE_LIST = [
   'L17110MH1973PLC019786',
   'U62013MH2023PTC411571',
   'U62011UW2026PTC123456',
+  'L62013MH2023PTC411571',
   'AAA-1234',
   '  l17110mh1973plc019786  ',
   'aaa1234',
@@ -88,6 +89,7 @@ function applyTheme(theme) {
 els.btnTheme.addEventListener('click', () => {
   const current = document.documentElement.getAttribute('data-theme');
   applyTheme(current === 'dark' ? 'light' : 'dark');
+  requestAnimationFrame(updateTabIndicator);
 });
 
 // Cursor spotlight on cards
@@ -361,6 +363,12 @@ function downloadFile(filename, content, mimeType) {
   URL.revokeObjectURL(url);
 }
 
+function sanitizeCsvCell(cell) {
+  const str = String(cell);
+  const safe = /^[=+\-@]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 function exportCsv() {
   const headers = [
     'Line', 'Raw', 'Normalized', 'Status', 'EntityType', 'Listed',
@@ -373,7 +381,7 @@ function exportCsv() {
       r.stateCode ?? '', r.stateName ?? '', r.year ?? '', r.companyTypeCode ?? '',
       r.companyTypeName ?? '', r.isDuplicate, r.warnings.join('; '), r.errors.join('; '),
     ]
-      .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+      .map(sanitizeCsvCell)
       .join(',')
   );
   downloadFile('cin-llpin-validation.csv', [headers.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8;');
@@ -501,6 +509,7 @@ els.btnExportJson.addEventListener('click', exportJson);
 els.btnCopySummary.addEventListener('click', copySummary);
 
 window.addEventListener('resize', updateTabIndicator);
+document.fonts?.ready?.then(updateTabIndicator);
 
 initTheme();
 runValidation();
