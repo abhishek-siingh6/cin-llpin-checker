@@ -1,0 +1,18 @@
+{
+  "name": "filesure-cin-llpin-checker",
+  "version": "1.0.0",
+  "description": "Production-ready bulk Indian CIN & LLPIN validator for Chartered Accountants, lawyers, and business owners.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/validator.test.js"
+  },
+  "keywords": [
+    "CIN",
+    "LLPIN",
+    "MCA",
+    "India",
+    "validator",
+    "filesure"
+  ],
+  "license": "MIT"
+}
