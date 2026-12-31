@@ -431,6 +431,7 @@ button:focus-visible {
 
 .stat-card {
   text-align: left;
+  align-items: flex-start;
   padding: 0.75rem 0.875rem;
   display: flex;
   flex-direction: column;
@@ -839,11 +840,16 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ambient-glow,
+  .scan-line,
+  .reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

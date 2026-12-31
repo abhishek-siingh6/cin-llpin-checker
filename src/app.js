@@ -291,6 +291,8 @@ function renderAll() {
     const tr = document.createElement('tr');
     tr.className = 'result-row';
     tr.dataset.line = r.lineNumber;
+    tr.tabIndex = 0;
+    tr.setAttribute('aria-expanded', String(isExpanded));
     tr.innerHTML = `
       <td class="mono">${r.lineNumber}</td>
       <td class="mono">${escapeHtml(r.normalized)}</td>
@@ -314,7 +316,7 @@ function renderAll() {
     const card = document.createElement('div');
     card.className = 'mobile-card';
     card.innerHTML = `
-      <div class="mobile-card-head" data-line="${r.lineNumber}">
+      <div class="mobile-card-head" data-line="${r.lineNumber}" tabindex="0" role="button" aria-expanded="${isExpanded}">
         <span class="mono">${escapeHtml(r.normalized)}</span>
         <span>${statusBadge}${dupBadge}</span>
       </div>
@@ -441,9 +443,31 @@ els.resultsBody.addEventListener('click', (e) => {
   renderAll();
 });
 
+els.resultsBody.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const row = e.target.closest('.result-row');
+  if (!row) return;
+  e.preventDefault();
+  const line = Number(row.dataset.line);
+  if (state.expandedLines.has(line)) state.expandedLines.delete(line);
+  else state.expandedLines.add(line);
+  renderAll();
+});
+
 els.mobileCards.addEventListener('click', (e) => {
   const head = e.target.closest('.mobile-card-head');
   if (!head) return;
+  const line = Number(head.dataset.line);
+  if (state.expandedLines.has(line)) state.expandedLines.delete(line);
+  else state.expandedLines.add(line);
+  renderAll();
+});
+
+els.mobileCards.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const head = e.target.closest('.mobile-card-head');
+  if (!head) return;
+  e.preventDefault();
   const line = Number(head.dataset.line);
   if (state.expandedLines.has(line)) state.expandedLines.delete(line);
   else state.expandedLines.add(line);

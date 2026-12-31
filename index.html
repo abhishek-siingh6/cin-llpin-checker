@@ -4,7 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bulk CIN &amp; LLPIN Checker — FileSure</title>
-  <link rel="stylesheet" href="./src/styles.css" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('filesure-theme');
+      var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+  <link rel="stylesheet" href="./src/styles.css?v=20261231-2" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -42,7 +49,7 @@
       <div class="section-header">
         <div>
           <h2 id="input-heading">Bulk Identifier Input</h2>
-          <p class="muted">Paste 21-character CINs or 8-character LLPINs, one per line. Whitespace is trimmed; blank lines are skipped.</p>
+          <p class="muted">Paste 21-character CINs or 8-character LLPINs, one per line. Format check only — does not query live MCA records.</p>
         </div>
         <div class="button-group">
           <button type="button" id="btn-clear" class="btn btn-ghost">Clear</button>
@@ -184,6 +191,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./src/app.js"></script>
+  <script type="module" src="./src/app.js?v=20261231-2"></script>
 </body>
 </html>
