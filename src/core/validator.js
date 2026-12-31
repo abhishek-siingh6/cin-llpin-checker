@@ -13,9 +13,10 @@ export const STATE_CODES = Object.freeze({
   BR: { name: 'Bihar', legacy: false },
   CH: { name: 'Chandigarh', legacy: false },
   CT: { name: 'Chhattisgarh', legacy: false },
-  DD: { name: 'Daman & Diu', legacy: true, note: 'Legacy code (merged into DN)' },
+  DC: { name: 'Delhi-II (Delhi)', legacy: false },
+  DD: { name: 'Daman & Diu', legacy: true, note: 'Historical UT code (merged into DN)' },
   DL: { name: 'Delhi', legacy: false },
-  DN: { name: 'Dadra & Nagar Haveli and Daman & Diu', legacy: false },
+  DN: { name: 'Dadra & Nagar Haveli', legacy: false },
   GA: { name: 'Goa', legacy: false },
   GJ: { name: 'Gujarat', legacy: false },
   HP: { name: 'Himachal Pradesh', legacy: false },
@@ -25,27 +26,33 @@ export const STATE_CODES = Object.freeze({
   KA: { name: 'Karnataka', legacy: false },
   KL: { name: 'Kerala', legacy: false },
   LD: { name: 'Lakshadweep', legacy: false },
+  LH: { name: 'Ladakh', legacy: false, note: 'Older records may show JK' },
+  ME: { name: 'Nagpur (Maharashtra)', legacy: false },
   MH: { name: 'Maharashtra', legacy: false },
   ML: { name: 'Meghalaya', legacy: false },
   MN: { name: 'Manipur', legacy: false },
   MP: { name: 'Madhya Pradesh', legacy: false },
+  MR: { name: 'Mumbai-II, Navi Mumbai (Maharashtra)', legacy: false },
   MZ: { name: 'Mizoram', legacy: false },
   NL: { name: 'Nagaland', legacy: false },
   OD: { name: 'Odisha', legacy: false },
-  OR: { name: 'Odisha', legacy: true, note: 'Legacy code (renamed to OD)' },
+  OR: { name: 'Odisha', legacy: true, note: 'Older alias (replaced by OD)' },
   PB: { name: 'Punjab', legacy: false },
+  PN: { name: 'Pune (Maharashtra)', legacy: false },
   PY: { name: 'Puducherry', legacy: false },
   RJ: { name: 'Rajasthan', legacy: false },
-  SK: { name: 'Sikkim', legacy: false },
+  SK: { name: 'Sikkim', legacy: false, note: 'Older records may show WB' },
+  TG: { name: 'Telangana', legacy: true, note: 'Older alias (standardized to TS)' },
   TN: { name: 'Tamil Nadu', legacy: false },
-  TG: { name: 'Telangana', legacy: true, note: 'Legacy code (standardized to TS)' },
   TR: { name: 'Tripura', legacy: false },
   TS: { name: 'Telangana', legacy: false },
-  UA: { name: 'Uttarakhand', legacy: true, note: 'Legacy code (standardized to UT)' },
+  TZ: { name: 'Coimbatore (Tamil Nadu)', legacy: false },
   UP: { name: 'Uttar Pradesh', legacy: false },
-  UR: { name: 'Uttarakhand', legacy: true, note: 'Legacy code (standardized to UT)' },
+  UR: { name: 'Uttarakhand', legacy: true, note: 'Older alias (replaced by UT)' },
   UT: { name: 'Uttarakhand', legacy: false },
+  UW: { name: 'Uttar Pradesh-II, Noida (Uttar Pradesh)', legacy: false },
   WB: { name: 'West Bengal', legacy: false },
+  WR: { name: 'Kolkata-II (West Bengal)', legacy: false },
 });
 
 export const COMPANY_TYPES = Object.freeze({
@@ -54,8 +61,11 @@ export const COMPANY_TYPES = Object.freeze({
   OPC: 'One Person Company',
   NPL: 'Not-for-Profit / Section 8 Company',
   FTC: 'Subsidiary of a Foreign Company',
+  FLC: 'Financial Lease Company (Public Limited)',
   GOI: 'Government of India Enterprise',
   SGC: 'State Government Company',
+  GAP: 'General Association Public',
+  GAT: 'General Association Private',
   ULL: 'Public Limited Company (Unlimited Liability)',
   ULT: 'Private Limited Company (Unlimited Liability)',
 });
@@ -64,6 +74,8 @@ const LISTING_FLAGS = Object.freeze({
   L: 'Listed',
   U: 'Unlisted',
 });
+
+const INVISIBLE_WS_RE = /[\u00A0\u200B-\u200D\uFEFF]/g;
 
 /**
  * Validates a single trimmed, non-empty CIN or LLPIN string.
@@ -74,8 +86,9 @@ export function validateIdentifier(rawLine, options = {}) {
   const currentYear = options.currentYear ?? new Date().getFullYear();
   const lineNumber = options.lineNumber ?? 1;
   const raw = String(rawLine ?? '');
-  const trimmed = raw.trim();
-  const normalized = trimmed.toUpperCase();
+  const hasInvisibleWs = INVISIBLE_WS_RE.test(raw);
+  const cleaned = raw.replace(INVISIBLE_WS_RE, '').trim();
+  const normalized = cleaned.toUpperCase();
 
   const base = {
     lineNumber,
@@ -91,16 +104,22 @@ export function validateIdentifier(rawLine, options = {}) {
     companyTypeCode: null,
     companyTypeName: null,
     isDuplicate: false,
-    warnings: [],
+    warnings: hasInvisibleWs ? ['Removed invisible whitespace characters (e.g. NBSP or zero-width space)'] : [],
     errors: [],
   };
 
-  if (!trimmed) {
+  if (!cleaned) {
     base.errors.push('Empty input');
     return base;
   }
 
-  // Detect LLPIN: 3 letters + hyphen + 4 digits (8 chars) OR unhyphenated 3 letters + 4 digits (7 chars)
+  // Detect FCRN (Foreign Company Registration Number, e.g., F06994)
+  if (/^F[0-9]{4,6}$/.test(normalized)) {
+    base.errors.push('Likely an FCRN (foreign company registration number), not a CIN or LLPIN');
+    return base;
+  }
+
+  // Detect LLPIN: 7 alphanumeric chars (3 letters + 4 digits) or 8 chars including hyphen (AAA-1234)
   const isHyphenatedLlpinShape = /^[A-Z0-9]{3}-[A-Z0-9]{4}$/.test(normalized) || normalized.includes('-');
   const isUnhyphenatedLlpinShape = /^[A-Z]{3}[0-9]{4}$/.test(normalized);
 
@@ -112,7 +131,10 @@ export function validateIdentifier(rawLine, options = {}) {
       status: 'Valid',
       entityType: 'LLP',
       listed: 'N/A',
-      warnings: [`Missing hyphen in LLPIN; auto-normalized '${normalized}' to '${formatted}'`],
+      warnings: [
+        ...base.warnings,
+        `Missing hyphen in LLPIN (7 alphanumeric characters); auto-normalized '${normalized}' to 8-character '${formatted}'`,
+      ],
     };
   }
 
@@ -129,7 +151,9 @@ function validateLlpin(base, normalized) {
   const entityType = 'LLP';
 
   if (normalized.length !== 8) {
-    errors.push(`Invalid LLPIN length: ${normalized.length} characters (expected 8 in format AAA-1234)`);
+    errors.push(
+      `Invalid LLPIN length: ${normalized.length} characters (expected 8 characters including hyphen, i.e. 7 alphanumeric characters in format AAA-1234)`
+    );
   }
 
   const parts = normalized.split('-');
@@ -158,7 +182,7 @@ function validateLlpin(base, normalized) {
 
 function validateCin(base, normalized, currentYear) {
   const errors = [];
-  const warnings = [];
+  const warnings = [...base.warnings];
   const entityType = 'Company';
 
   if (/[^A-Z0-9]/.test(normalized)) {
@@ -171,6 +195,7 @@ function validateCin(base, normalized, currentYear) {
       ...base,
       entityType,
       status: 'Invalid',
+      warnings,
       errors,
     };
   }
@@ -188,12 +213,12 @@ function validateCin(base, normalized, currentYear) {
     errors.push(`Positions 2-6: Invalid NIC/industry code '${nicCode}' (expected 5 digits)`);
   }
 
-  // 3. State / UT code (pos 7-8)
+  // 3. State / ROC code (pos 7-8)
   const stateCode = normalized.slice(6, 8);
   const stateInfo = STATE_CODES[stateCode] ?? null;
   if (!stateInfo) {
-    errors.push(`Positions 7-8: Unknown MCA state/UT code '${stateCode}'`);
-  } else if (stateInfo.legacy) {
+    errors.push(`Positions 7-8: Unknown MCA state/ROC code '${stateCode}'`);
+  } else if (stateInfo.note) {
     warnings.push(`Positions 7-8: '${stateCode}' (${stateInfo.name}) — ${stateInfo.note}`);
   }
 
@@ -216,6 +241,10 @@ function validateCin(base, normalized, currentYear) {
   const companyTypeName = COMPANY_TYPES[companyTypeCode] ?? null;
   if (!companyTypeName) {
     errors.push(`Positions 13-15: Unknown company type code '${companyTypeCode}'`);
+  } else if (listingChar === 'L' && (companyTypeCode === 'PTC' || companyTypeCode === 'OPC')) {
+    warnings.push(
+      `Listing flag 'L' paired with '${companyTypeCode}' (${companyTypeName}): private/OPC companies cannot list on Indian stock exchanges`
+    );
   }
 
   // 6. Registration number (pos 16-21)
@@ -242,7 +271,7 @@ function validateCin(base, normalized, currentYear) {
 
 /**
  * Validates a multi-line string of CINs and LLPINs.
- * Skips blank lines cleanly and tracks duplicates.
+ * Skips blank lines cleanly and tracks duplicates on normalized values.
  * @param {string} input
  * @param {{ currentYear?: number }} [options]
  */
@@ -275,7 +304,7 @@ export function validateBulk(input, options = {}) {
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
-    if (!raw.trim()) {
+    if (!raw.replace(INVISIBLE_WS_RE, '').trim()) {
       blankLinesSkipped++;
       continue;
     }
